@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arrow Escape</title>
+<meta name="claude:search" content="Arrow Escape is a logic puzzle game. Tap a winding arrow to slide it off the board when its path is clear, and empty the board to reach the next level.">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);--bg:#eef1fb;--board:#fff;--ink:#1d2452;--dot:#c6cbe6;--go:#0b9e78;--bad:#e0336b;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12152b;--board:#1b1f3d;--ink:#e6e9ff;--dot:#414775;--go:#3fdcb0;--bad:#ff6b9a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#12152b;--board:#1b1f3d;--ink:#e6e9ff;--dot:#414775;--go:#3fdcb0;--bad:#ff6b9a;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;text-align:center}
+main{max-width:440px;margin:auto;padding:16px}
+h1{margin:0 0 4px;font-size:1.8rem}
+.bar{display:flex;justify-content:space-between;margin:10px 0;font-weight:600}
+#hearts{color:var(--bad);letter-spacing:3px}
+svg{width:100%;max-height:65vh;background:var(--board);border-radius:18px;touch-action:manipulation}
+g{cursor:pointer;outline:none;color:var(--ink)}
+g:focus-visible,g.hint{color:var(--go)}
+g.out{color:var(--go);pointer-events:none}
+g.bad{color:var(--bad)}
+button{font:inherit;font-weight:600;margin:12px 4px 0;padding:10px 20px;border-radius:10px;border:2px solid var(--ink);background:none;color:inherit;cursor:pointer}
+#msg{min-height:1.4em;margin:8px 0 0;font-size:1.3rem;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<h1>Arrow Escape</h1>
+<div>Tap an arrow to slide it out. Its path must be clear.</div>
+<div class="bar"><span id="lvl"></span><span id="left"></span><span id="hearts"></span></div>
+<svg id="board" role="group" aria-label="Puzzle board"></svg>
+<p id="msg" aria-live="polite"></p>
+<button id="hint">Hint</button><button id="again">New board</button>
+</main>
+<script>
+const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg';
+const D=[[1,0],[0,1],[-1,0],[0,-1]],rnd=n=>Math.random()*n|0;
+const WORDS=['Brilliant!','Genius!','Amazing!','Superb!','Fantastic!','Unstoppable!','Masterful!','Sharp thinking!','You nailed it!','Outstanding!'];
+let level=1,lives,pieces,N,over;
+try{level=+localStorage.getItem('arrowLevel')||1}catch(e){}
+
+// Each new arrow gets a clear exit past all earlier ones, so every board is solvable.
+function make(){
+  N=Math.min(5+Math.floor(level/2),11);
+  const used=new Set(),out=[],inside=(x,y)=>x>=0&&y>=0&&x<N&&y<N,free=(x,y)=>inside(x,y)&&!used.has(x+','+y);
+  for(let t=0;t<N*N*40;t++){
+    const x=rnd(N),y=rnd(N),d=rnd(4),[dx,dy]=D[d];
+    if(!free(x,y))continue;
+    const ray=new Set();let ok=true;
+    for(let a=x+dx,b=y+dy;inside(a,b);a+=dx,b+=dy){if(!free(a,b)){ok=false;break}ray.add(a+','+b)}
+    if(!ok)continue;
+    const cells=[[x,y]],mine=new Set([x+','+y]),len=2+rnd(Math.min(3+level/2,7));
+    let px=x-dx,py=y-dy;
+    while(free(px,py)&&!mine.has(px+','+py)&&!ray.has(px+','+py)){
+      cells.push([px,py]);mine.add(px+','+py);
+      if(cells.length>=len)break;
+      const opts=D.map(([a,b])=>[px+a,py+b]).filter(([a,b])=>free(a,b)&&!mine.has(a+','+b)&&!ray.has(a+','+b));
+      if(!opts.length)break;
+      [px,py]=opts[rnd(opts.length)];
+    }
+    if(cells.length<2)continue;
+    mine.forEach(k=>used.add(k));
+    out.push({cells:cells.reverse(),d});
+  }
+  return out;
+}
+
+const at=c=>c*40+20;
+function el(name,attrs,parent){
+  const e=document.createElementNS(NS,name);
+  for(const k in attrs)e.setAttribute(k,attrs[k]);
+  parent.appendChild(e);return e;
+}
+function start(){
+  pieces=make();lives=3;over=false;
+  const svg=$('board');svg.textContent='';
+  svg.setAttribute('viewBox',`0 0 ${N*40} ${N*40}`);
+  for(let x=0;x<N;x++)for(let y=0;y<N;y++)el('circle',{cx:at(x),cy:at(y),r:2,fill:'var(--dot)'},svg);
+  pieces.forEach(p=>{
+    const g=el('g',{tabindex:0,role:'button','aria-label':'Arrow pointing '+['right','down','left','up'][p.d]},svg);
+    const pts=p.cells.map(([x,y])=>[at(x),at(y)]),[hx,hy]=pts[pts.length-1],[dx,dy]=D[p.d];
+    p.len=(pts.length-1)*40;p.far=N*40+p.len;
+    const dstr='M'+pts.join('L');
+    el('path',{d:dstr,fill:'none',stroke:'transparent','stroke-width':28},g);
+    p.line=el('path',{d:dstr+`L${hx+dx*p.far},${hy+dy*p.far}`,fill:'none',stroke:'currentColor','stroke-width':7,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':`${p.len} 9999`},g);
+    p.wrap=el('g',{},g);
+    el('path',{d:'M14,0L-2,-11L-2,11Z',fill:'currentColor',transform:`translate(${hx},${hy}) rotate(${p.d*90})`},p.wrap);
+    // The wide hit path is removed once the arrow leaves.
+    p.g=g;p.hit=g.firstChild;
+    g.onclick=()=>tap(p);
+    g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tap(p)}};
+  });
+  $('msg').textContent='';hud();
+}
+function hud(){
+  $('lvl').textContent='Level '+level;
+  $('left').textContent=pieces.filter(p=>!p.gone).length+' arrows left';
+  $('hearts').textContent='♥'.repeat(lives)+'♡'.repeat(3-lives);
+}
+function clear(p){
+  const [hx,hy]=p.cells[p.cells.length-1],[dx,dy]=D[p.d];
+  return !pieces.some(q=>q!==p&&!q.gone&&q.cells.some(([x,y])=>(dx?y===hy&&(x-hx)*dx>0:x===hx&&(y-hy)*dy>0)));
+}
+function tap(p){
+  if(over||p.gone)return;
+  pieces.forEach(q=>q.g.classList.remove('hint'));
+  if(!clear(p)){
+    lives--;p.g.classList.add('bad');setTimeout(()=>p.g.classList.remove('bad'),500);
+    over=!lives;
+    $('msg').textContent=over?'Out of hearts. Press “New board” to try again.':'Blocked! Another arrow is in the way.';
+    return hud();
+  }
+  p.gone=true;p.g.classList.add('out');p.hit.remove();$('msg').textContent='';
+  const t0=performance.now(),[dx,dy]=D[p.d];
+  (function step(t){
+    const s=Math.min(1,Math.max(0,t-t0)/600),m=p.far*s*s;
+    p.line.setAttribute('stroke-dashoffset',-m);
+    p.wrap.setAttribute('transform',`translate(${dx*m},${dy*m})`);
+    if(s<1)requestAnimationFrame(step);else p.g.remove();
+  })(t0);
+  hud();
+  if(pieces.every(q=>q.gone)){
+    over=true;$('msg').textContent=WORDS[rnd(WORDS.length)];
+    level++;try{localStorage.setItem('arrowLevel',level)}catch(e){}
+    const mine=pieces;setTimeout(()=>{if(pieces===mine)start()},1500);
+  }
+}
+$('hint').onclick=()=>{if(!over){const p=pieces.find(p=>!p.gone&&clear(p));if(p)p.g.classList.add('hint')}};
+$('again').onclick=start;
+start();
+</script>
+</body>
+</html>
