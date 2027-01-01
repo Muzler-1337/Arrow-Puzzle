@@ -16,7 +16,7 @@ h1{margin:0 0 4px;font-size:1.8rem}
 #hearts{color:var(--bad);letter-spacing:3px}
 .view{max-height:68vh;overflow:auto;background:var(--board);border:1px solid var(--dot);border-radius:6px}
 svg{display:block;width:100%;touch-action:manipulation}
-.view.zoom svg{width:200%}
+.view.zoom svg{width:250%}
 g{cursor:pointer;outline:none;color:var(--ink)}
 g:focus-visible,g.hint{color:var(--go)}
 g.out{color:var(--go);pointer-events:none}
@@ -31,7 +31,7 @@ button{font:inherit;font-weight:600;margin:12px 4px 0;padding:10px 20px;border-r
 <main>
 <h1>Arrow Escape</h1>
 <section id="menu">
-<p>Nightmare puzzles. Three hearts. No mercy.</p>
+<p>Nightmare puzzles. Three hearts. No hints.</p>
 <button class="big" id="playBtn">Play<small id="playInfo"></small></button>
 <button class="big" id="dailyBtn">Daily challenge<small id="dailyInfo"></small></button>
 <button class="big" id="statsBtn">Stats and help<small>Streak, boards cleared, rules</small></button>
@@ -47,7 +47,7 @@ button{font:inherit;font-weight:600;margin:12px 4px 0;padding:10px 20px;border-r
 <div class="bar"><span id="lvl"></span><span id="left"></span><span id="hearts"></span></div>
 <div class="view" id="view"><svg id="board" role="group" aria-label="Puzzle board"></svg></div>
 <p id="msg" aria-live="polite"></p>
-<button id="hint">Hint</button><button id="again">New board</button><button id="zoom">Zoom</button>
+<button id="hint" hidden>Hint</button><button id="again">New board</button><button id="zoom">Zoom</button>
 </section>
 </main>
 <script>
@@ -71,12 +71,12 @@ try{level=+localStorage.getItem('arrowLevel')||1}catch(e){}
 
 // Each new arrow gets a clear exit past all earlier ones, so every board is solvable.
 function make(){
-  // Nightmare: huge from level 1, keeping the candidate with the fewest open arrows.
-  W=Math.min(15+(daily?3:level),20);H=Math.round(W*1.4);
+  // Huge board, keeping the candidate with the fewest open arrows.
+  W=28;H=40;
   let best,score=-Infinity;
   for(let i=0;i<30;i++){
     pieces=build();
-    const s=pieces.length-3*pieces.filter(clear).length;
+    const s=pieces.length-12*pieces.filter(clear).length;
     if(s>score){score=s;best=pieces}
   }
   return best;
@@ -114,7 +114,7 @@ function el(name,attrs,parent){
 function start(){
   rand=daily?seeded(+dayKey().replace(/-/g,'')):Math.random;
   pieces=make();lives=3;over=false;
-  hints=1;$('view').scrollTo(0,0);
+  hints=0;$('view').scrollTo(0,0);
   const svg=$('board');svg.textContent='';
   svg.setAttribute('viewBox',`0 0 ${W*40} ${H*40}`);
   for(let x=0;x<W;x++)for(let y=0;y<H;y++)el('circle',{cx:at(x),cy:at(y),r:2,fill:'var(--dot)'},svg);
