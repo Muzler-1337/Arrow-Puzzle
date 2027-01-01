@@ -36,12 +36,22 @@ button{font:inherit;font-weight:600;margin:12px 4px 0;padding:10px 20px;border-r
 const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg';
 const D=[[1,0],[0,1],[-1,0],[0,-1]],rnd=n=>Math.random()*n|0;
 const WORDS=['Brilliant!','Genius!','Amazing!','Superb!','Fantastic!','Unstoppable!','Masterful!','Sharp thinking!','You nailed it!','Outstanding!'];
-let level=1,lives,pieces,N,over;
+let level=1,lives,pieces,N,over,hints;
 try{level=+localStorage.getItem('arrowLevel')||1}catch(e){}
 
-// Each new arrow gets a clear exit past all earlier ones, so every board is solvable.
 function make(){
-  N=Math.min(5+Math.floor(level/2),11);
+  // Higher levels: bigger board, and the pick of more candidates with fewer open arrows.
+  N=Math.min(4+level,12);
+  let best,score=-Infinity;
+  for(let i=0;i<Math.min(level*3,40);i++){
+    pieces=build();
+    const s=pieces.length-3*pieces.filter(clear).length;
+    if(s>score){score=s;best=pieces}
+  }
+  return best;
+}
+// Each new arrow gets a clear exit past all earlier ones, so every board is solvable.
+function build(){
   const used=new Set(),out=[],inside=(x,y)=>x>=0&&y>=0&&x<N&&y<N,free=(x,y)=>inside(x,y)&&!used.has(x+','+y);
   for(let t=0;t<N*N*40;t++){
     const x=rnd(N),y=rnd(N),d=rnd(4),[dx,dy]=D[d];
@@ -49,7 +59,7 @@ function make(){
     const ray=new Set();let ok=true;
     for(let a=x+dx,b=y+dy;inside(a,b);a+=dx,b+=dy){if(!free(a,b)){ok=false;break}ray.add(a+','+b)}
     if(!ok)continue;
-    const cells=[[x,y]],mine=new Set([x+','+y]),len=2+rnd(Math.min(3+level/2,7));
+    const cells=[[x,y]],mine=new Set([x+','+y]),len=2+rnd(Math.min(2+level,12));
     let px=x-dx,py=y-dy;
     while(free(px,py)&&!mine.has(px+','+py)&&!ray.has(px+','+py)){
       cells.push([px,py]);mine.add(px+','+py);
@@ -73,6 +83,7 @@ function el(name,attrs,parent){
 }
 function start(){
   pieces=make();lives=3;over=false;
+  hints=Math.max(1,4-Math.ceil(level/3));
   const svg=$('board');svg.textContent='';
   svg.setAttribute('viewBox',`0 0 ${N*40} ${N*40}`);
   for(let x=0;x<N;x++)for(let y=0;y<N;y++)el('circle',{cx:at(x),cy:at(y),r:2,fill:'var(--dot)'},svg);
@@ -96,6 +107,7 @@ function hud(){
   $('lvl').textContent='Level '+level;
   $('left').textContent=pieces.filter(p=>!p.gone).length+' arrows left';
   $('hearts').textContent='♥'.repeat(lives)+'♡'.repeat(3-lives);
+  $('hint').textContent='Hint ('+hints+')';
 }
 function clear(p){
   const [hx,hy]=p.cells[p.cells.length-1],[dx,dy]=D[p.d];
@@ -125,7 +137,11 @@ function tap(p){
     const mine=pieces;setTimeout(()=>{if(pieces===mine)start()},1500);
   }
 }
-$('hint').onclick=()=>{if(!over){const p=pieces.find(p=>!p.gone&&clear(p));if(p)p.g.classList.add('hint')}};
+$('hint').onclick=()=>{
+  if(over||!hints||pieces.some(p=>!p.gone&&p.g.classList.contains('hint')))return;
+  const p=pieces.find(p=>!p.gone&&clear(p));
+  if(p){p.g.classList.add('hint');hints--;hud()}
+};
 $('again').onclick=start;
 start();
 </script>
